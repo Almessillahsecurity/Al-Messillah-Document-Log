@@ -51,13 +51,14 @@ label{font-size:13px;color:var(--mu)}
 .tile.zero b{background:#25354f;color:#9fb0c8}
 .tile.all{grid-column:1/-1;background:var(--ac);color:var(--act)}
 .tile.all b{background:var(--act);color:var(--ac)}
+.plus{min-width:36px;height:36px;border-radius:18px;border:1px solid var(--ac);background:transparent;color:var(--ac);font-size:22px;line-height:1;padding:0}
 .note{font-size:12px;color:var(--mu);margin-top:18px}
 </style></head><body>
 <div class="wrap" id="app"></div><div id="toast"></div>
 <script>
 var API="https://script.google.com/macros/s/AKfycbyPTUY0_VJI_dpPvVMHNwJfswSRa7XvmLGO41JdbAzCPBRh4eDDFMjn8McEH_kWhN6o/exec";
 var STREETS=["Mecca","Damascus","Sunset","Beirut","Casablanca","Eastern","Western","Agadir"];
-var D=[],G=[],me="",pin="",tab="wait",q="",sel="",oth="",ad={st:"",ty:"",gb:""},openId=null,fl="All",busy=false,loaded=false,failed=false,tt;
+var D=[],G=[],me="",pin="",tab="wait",q="",sel="",oth="",ad={st:"",ty:"",gb:"",vi:"",tn:"",keep:false},openId=null,fl="All",busy=false,loaded=false,failed=false,tt;
 try{me=localStorage.getItem("gl_me")||"";pin=localStorage.getItem("gl_pin")||""}catch(e){}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function toast(m){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none"},2600)}
@@ -78,7 +79,7 @@ function ts(d){var l=d.log.length?d.log[d.log.length-1]:"";return Math.max(pd(d.
 function today(){var d=new Date(),p=function(n){return(n<10?"0":"")+n};return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+d.getFullYear()}
 function qx(d){var n=parseInt(d.qty)||1;return n>1?" × "+n:""}
 function card(d,hist){
- var c=d.status==="Pending"?"":d.status==="Voided"?" void":" done",h='<div class="card'+c+'"><div class="top"><span class="villa">'+esc(d.street)+" "+esc(d.villa)+'</span><span class="tag">'+(hist?esc(d.status):esc(d.type)+qx(d))+'</span></div>';
+ var c=d.status==="Pending"?"":d.status==="Voided"?" void":" done",h='<div class="card'+c+'"><div class="top"><span class="villa">'+esc(d.street)+" "+esc(d.villa)+'</span><span style="display:flex;gap:8px;align-items:center"><span class="tag">'+(hist?esc(d.status):esc(d.type)+qx(d))+'</span>'+(hist?"":'<button class="plus" data-a="plus" data-id="'+d.id+'" aria-label="Add another document for this villa">+</button>')+'</span></div>';
  h+='<div>'+esc(d.tenant)+(hist?" · "+esc(d.type)+qx(d):"")+'</div><div class="mu">Given by '+esc(d.givenBy)+" to "+esc(d.receivedBy)+", "+esc(d.receivedAt)+"</div>"+(d.note?'<div class="mu">'+esc(d.note)+"</div>":"");
  if(d.doneAt)h+='<div class="mu">'+esc(d.status)+": "+esc(d.collectedBy)+(d.handedBy?", handed by "+esc(d.handedBy):"")+", "+esc(d.doneAt)+"</div>";
  d.log.forEach(function(l){h+='<div class="log">'+esc(l)+"</div>"});
@@ -97,7 +98,7 @@ function render(){
  [["wait","Waiting"],["add","Add"],["hist","Records"]].forEach(function(t){h+='<button data-a="tab" data-id="'+t[0]+'" class="'+(tab===t[0]?"on":"")+'">'+t[1]+"</button>"});
  h+="</nav></header>";
  if(!G.length)h+='<div class="empty">No guard names yet. Open Records and add the guard names first.</div>';
- if(tab==="add"){h+='<h2>New document</h2><label>Street</label><select id="st">'+opts(STREETS,ad.st)+'</select><label>Villa number</label><input id="vi" inputmode="numeric"><label>Tenant name</label><input id="tn"><label>Document type</label><select id="ty">'+opts(["Tenancy agreement","Rent receipt"],ad.ty)+'</select><label>How many</label><input id="qy" type="number" min="1" value="1" inputmode="numeric"><label>Months or note (optional)</label><input id="nt" placeholder="For example: Oct, Nov, Dec"><label>Given by (management staff)</label><input id="gb" value="'+esc(ad.gb)+'"><button class="btn" data-a="add">Save and add another</button><div class="row"><button class="btn alt" data-a="addDone">Save and finish</button></div>'}
+ if(tab==="add"){h+='<h2>New document</h2><label>Street</label><select id="st">'+opts(STREETS,ad.st)+'</select><label>Villa number</label><input id="vi" inputmode="numeric" value="'+esc(ad.vi||"")+'"><label>Tenant name</label><input id="tn" value="'+esc(ad.tn||"")+'"><label>Document type</label><select id="ty">'+opts(["Tenancy agreement","Rent receipt"],ad.ty)+'</select><label>How many</label><input id="qy" type="number" min="1" value="1" inputmode="numeric"><label>Months or note (optional)</label><input id="nt" placeholder="For example: Oct, Nov, Dec"><label>Given by (management staff)</label><input id="gb" value="'+esc(ad.gb)+'"><button class="btn" data-a="add">Save and add another</button><div class="row"><button class="btn alt" data-a="addDone">Save and finish</button></div>'}
  else if(tab==="wait"){
   h+='<input id="q" placeholder="Search villa, street or name" value="'+esc(q)+'" style="margin-top:12px">';
   var pend=D.filter(function(d){return d.status==="Pending"}),terms=q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -132,7 +133,8 @@ document.addEventListener("click",function(e){
  var b=e.target.closest("[data-a]");if(!b)return;var a=b.dataset.a,id=b.dataset.id;
  if(a==="unlock"){var p=v("pin");if(!p){toast("Type the PIN.");return}pin=p;call("list",{},true).then(function(ok){if(ok){try{localStorage.setItem("gl_pin",pin)}catch(x){}}render()});return}
  if(a==="retry"||a==="refresh"){load(true);return}
- if(a==="tab"){tab=id;if(id==="wait")sel="";openId=null;render();return}
+ if(a==="tab"){if(id==="add"){ad.vi="";ad.tn="";ad.keep=false}tab=id;if(id==="wait")sel="";openId=null;render();return}
+ if(a==="plus"){var pd0=find(id);if(!pd0)return;ad={st:pd0.street,ty:pd0.type,gb:pd0.givenBy,vi:pd0.villa,tn:pd0.tenant,keep:true};tab="add";openId=null;render();var qn=document.getElementById("qy");if(qn){qn.focus();qn.select()}return}
  if(a==="street"){sel=id;openId=null;render();return}
  if(a==="back"){sel="";openId=null;render();return}
  if(a==="open"){openId=id;oth="";render();return}
@@ -142,7 +144,7 @@ document.addEventListener("click",function(e){
  if(!me){toast("Pick your name at the top first.");return}
  if(a==="add"||a==="addDone"){
   var vi=v("vi"),tn=v("tn"),gb=v("gb");if(!vi||!tn||!gb){toast("Fill in villa, tenant and who gave it.");return}
-  if(busy)return;var fin=a==="addDone";ad={st:v("st"),ty:v("ty"),gb:gb};
+  if(busy)return;var fin=a==="addDone";ad={st:v("st"),ty:v("ty"),gb:gb,vi:ad.keep?vi:"",tn:ad.keep?tn:"",keep:ad.keep};
   call("add",{street:ad.st,villa:vi,tenant:tn,type:ad.ty,givenBy:gb,qty:Math.max(1,parseInt(v("qy"))||1),note:v("nt")}).then(function(ok){
    if(!ok)return;if(fin){tab="wait";sel=""}render();toast(fin?"Saved. It is now waiting.":"Saved. Add the next one.");
    if(!fin){var n=document.getElementById("vi");if(n)n.focus()}});return}
